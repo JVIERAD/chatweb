@@ -43,4 +43,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 (setup) en curso.
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 y Fase 1 (backend base: modelos, conexión a Postgres/Redis, migraciones Alembic) completas. Siguiente: Fase 2 (autenticación).

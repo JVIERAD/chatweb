@@ -8,11 +8,17 @@ Estado general: **Fase 0 en curso** (setup de contexto y estructura). Marcar cad
 - [x] Crear estructura de carpetas del monorepo (`backend/`, `frontend/`, `docker-compose.yml`, `.env.example`) — esqueleto mínimo funcional (FastAPI con endpoint `/health`, React+Vite con página placeholder), sin dependencias instaladas todavía.
 - [x] Inicializar repositorio git y primer commit.
 
-## Fase 1 — Backend base
-- [ ] Proyecto FastAPI mínimo (`main.py`, estructura `app/`).
-- [ ] Conexión a PostgreSQL (SQLAlchemy async) y Redis.
-- [ ] Modelos de datos: `users`, `contact_requests`, `contacts`, `messages`, `blocks`.
-- [ ] Migraciones con Alembic.
+## Fase 1 — Backend base ✅
+- [x] Proyecto FastAPI mínimo (`main.py`, estructura `app/`).
+- [x] Conexión a PostgreSQL (SQLAlchemy async) y Redis (`app/core/database.py`, `app/core/redis.py`).
+- [x] Modelos de datos: `users`, `contact_requests`, `contacts`, `messages`, `blocks` (`app/models/`).
+- [x] Migraciones con Alembic (plantilla async, migración inicial `22812849c3f1` generada y aplicada, validado end-to-end con `docker compose` — tablas, FKs, índices y constraints verificados en Postgres real).
+
+Notas de diseño para retomar en fases siguientes:
+- `contacts` guarda un registro por par con `user_a_id < user_b_id` (constraint `ck_contacts_pair_order`) — quien cree la fila (al aceptar una solicitud, Fase 3) debe ordenar el par antes de insertar.
+- `contact_requests` tiene un índice único parcial que impide más de una solicitud *pendiente* del mismo remitente al mismo destinatario.
+- Borrar un `contact` (Fase 4, "eliminar contacto") borra en cascada sus `messages` por FK `ON DELETE CASCADE`. "Borrar conversación" sin eliminar el contacto es una operación de aplicación (borrar filas de `messages` por `contact_id`), no un cascade de la BD.
+- Presencia (en línea/fuera de línea) queda fuera de estas tablas — se resuelve en Redis en la Fase 5.
 
 ## Fase 2 — Autenticación
 - [ ] Registro (username + password + correo de respaldo), hash con bcrypt.
