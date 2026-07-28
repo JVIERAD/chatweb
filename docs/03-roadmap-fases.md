@@ -93,10 +93,16 @@ Simplificaciones conscientes, no bugs:
 - Las nuevas solicitudes de contacto y los cambios de bloqueo **no se empujan en tiempo real** al otro usuario (no hay evento WS para eso, solo para mensajes y presencia) — se ven al recargar o al reabrir la app. El envío de mensajes sí valida el bloqueo en tiempo real del lado del servidor pase lo que pase en la UI del otro usuario.
 - El JWT se guarda en `localStorage` (no una cookie httpOnly) — más simple de implementar sin tocar el backend, aceptable para el MVP dado que ya se descartó E2E; es una superficie de XSS a tener en cuenta si esto avanza más allá del MVP.
 
-## Fase 7 — Integración y pruebas locales
-- [ ] `docker compose up` levantando backend + Postgres + Redis end-to-end.
-- [ ] Frontend local (`npm run dev`) contra el backend en Docker.
-- [ ] Prueba manual del flujo completo: registro → login → búsqueda → solicitud → aceptar → chat en tiempo real → bloquear/eliminar.
+## Fase 7 — Integración y pruebas locales ✅
+- [x] `docker compose up` (sin lista de servicios, la config completa) levantando backend + Postgres + Redis end-to-end, desde un volumen de Postgres completamente vacío — las 3 migraciones corren en orden sin intervención manual.
+- [x] Frontend local: `npm ci` limpio (borrando `node_modules`) para confirmar que `package-lock.json` es reproducible, luego `npm run dev` contra el backend en Docker.
+- [x] Prueba manual del flujo completo en un navegador real, con el entorno reconstruido desde cero: registro → login → búsqueda → solicitud → aceptar → chat en tiempo real (bidireccional, dos usuarios nuevos) → bloquear → eliminar contacto.
+- [x] Dos flujos que nunca se habían probado en navegador real hasta esta fase: **recuperación de contraseña completa** (solicitar → tomar el token del log del backend → `ResetPasswordPage` lee `?token=` de la URL → confirmar → la contraseña vieja deja de funcionar → la nueva funciona) y **cerrar sesión** (invalida la sesión en el backend sin afectar la sesión de otro usuario logueado en paralelo).
+- [x] Persistencia de sesión verificada: recargar la página con un token válido en `localStorage` mantiene al usuario logueado (no vuelve a pedir credenciales).
+
+Hallazgos de esta fase:
+- **Auditoría de dependencias del frontend** (`npm audit`): `react-router-dom` tenía una vulnerabilidad moderada/alta solo resoluble subiendo a la v7. Se probó la v7.18.1 y el propio `npm audit` reportó una vulnerabilidad *distinta y de severidad más alta* en ese rango (bypass de CSRF en modo RSC — no aplica a nuestra SPA, que no usa RSC). Se decidió **quedarse en v6.26.2** conscientemente: el riesgo real de la vulnerabilidad de v6 (open redirect vía `Link`/`useNavigate`) no es explotable en este código porque ningún destino de navegación viene de input de usuario — todos son strings fijas (`"/login"`, `"/"`, etc.). Perseguir "cero vulnerabilidades" saltando a una versión mayor recién liberada, sin necesidad real, habría sido más riesgo que beneficio. La otra vulnerabilidad reportada (`esbuild`, del servidor de desarrollo de Vite) tampoco aplica: solo afecta si el dev server queda expuesto públicamente, y no es el caso.
+- Ya no quedan simplificaciones sin probar en un navegador real: todas las pantallas del checklist de la Fase 6 (incluyendo recuperación de contraseña y logout) están verificadas con interacción real, no solo con `curl` o revisión de código.
 
 ## Fase 8 — Despliegue
 - [ ] VM Debian en VirtualBox con Docker instalado.

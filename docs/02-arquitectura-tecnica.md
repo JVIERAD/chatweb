@@ -74,3 +74,23 @@ Esta estructura se confirma/ajusta al iniciar la Fase 0 del roadmap (`03-roadmap
 ## Entorno local de desarrollo
 
 En desarrollo, todo el stack (backend + Postgres + Redis) corre con `docker compose up` en la máquina del desarrollador, y el frontend corre aparte con `npm run dev` (Vite) apuntando a `http://localhost:<puerto-backend>`. No hace falta Cloudflare Tunnel en local.
+
+### Arrancar el proyecto desde cero (checklist reproducible, validado en la Fase 7)
+
+```bash
+# 1. Variables de entorno (ambas gitignored, hay que crearlas una vez)
+cp .env.example .env
+cp frontend/.env.example frontend/.env
+
+# 2. Backend + Postgres + Redis
+docker compose up -d
+docker compose exec backend alembic upgrade head   # solo la primera vez o tras una migración nueva
+curl http://localhost:8000/health                   # debe responder {"status":"ok"}
+
+# 3. Frontend (en otra terminal, o via .claude/launch.json con el Browser pane)
+cd frontend
+npm install
+npm run dev                                          # sirve en http://localhost:5173
+```
+
+Para resetear la base de datos local a un estado limpio: `docker compose down -v` (borra el volumen de Postgres) y repetir el paso 2. Verificado íntegramente en la Fase 7: volumen vacío → 3 migraciones aplicadas en orden → registro/login/búsqueda/solicitud/chat en tiempo real/recuperación de contraseña, todo funcionando sin pasos manuales adicionales.

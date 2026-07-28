@@ -49,4 +49,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 6 completas — el MVP funcional está completo de punta a punta (backend + frontend), validado en un navegador real con dos usuarios chateando en tiempo real. Siguiente: Fase 7 (integración/pruebas end-to-end con todo dockerizado) y Fase 8 (despliegue).
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 7 completas — el MVP funcional está completo y validado de punta a punta desde un entorno reconstruido desde cero (`docker compose down -v` → up → migraciones → frontend), incluyendo recuperación de contraseña y logout probados en navegador real por primera vez. Ver `docs/02-arquitectura-tecnica.md` para el checklist exacto de cómo arrancar el proyecto. Siguiente: Fase 8 (despliegue: VM Debian + Docker + Cloudflare Tunnel + Vercel) — el único tramo del roadmap que falta.
