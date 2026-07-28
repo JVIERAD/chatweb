@@ -1,6 +1,8 @@
 # Roadmap por Fases — MVP
 
-Estado general: **Fase 0 a Fase 7 completas**, más un pulido adicional post-Fase 7 (ver más abajo). Siguiente: **Fase 8 — Despliegue**. Marcar cada fase como completada aquí a medida que se cierre, para que cualquier sesión futura sepa dónde se quedó el proyecto sin tener que releer todo el historial.
+Estado general: **Fase 0 a Fase 8 completas — MVP desplegado en producción y validado end-to-end.** El sistema corre de verdad: VM Debian (Docker) → Cloudflare Tunnel → backend en `https://nylon-knife-park-essex.trycloudflare.com`, frontend en Vercel en `https://chatweb-plum-nu.vercel.app`. Marcar cada fase como completada aquí a medida que se cierre, para que cualquier sesión futura sepa dónde se quedó el proyecto sin tener que releer todo el historial.
+
+**Pendiente real, no bloqueante, para cuando el usuario lo pida:** proveedor de email real (sigue en stub, ver Fase 2/pulido), dominio propio + Cloudflare Pro/WAF (hoy es un quick tunnel efímero que hay que reapuntar en Vercel cada vez que la VM se reinicia), y un servicio systemd para que el túnel sobreviva reinicios sin intervención manual.
 
 ## Fase 0 — Setup del proyecto
 - [x] Documentar idea, especificación funcional y arquitectura (`docs/`).
@@ -130,15 +132,17 @@ Los 5 puntos que se identificaron como "esto es trabajo de la Fase 8, no del MVP
 - [x] **`.env.prod.example`** — plantilla para el `.env` real de la VM, con recordatorios de generar `JWT_SECRET`/`POSTGRES_PASSWORD` reales y mantener `DATABASE_URL` en sync con las credenciales de Postgres. `.env.prod` (el archivo real, cuando exista) se agregó a `.gitignore`.
 - [x] Los 5 puntos se probaron de verdad contra el backend corriendo (no solo lectura de código): fail-fast con secreto corto/largo, header de IP con/sin `CF-Connecting-IP`, y validación de sintaxis + variable requerida del compose de producción.
 
-### Pendiente (requiere acceso que Claude no tiene desde este entorno)
-- [ ] **GitHub:** no hay `gh` CLI instalado ni un conector de GitHub disponible en este entorno — confirmado buscando explícitamente. El repositorio hay que crearlo por fuera; una vez exista (vacío) y se tenga la URL, se puede intentar `git push` desde acá para ver si las credenciales de Git ya guardadas en Windows alcanzan.
-- [ ] VM Debian en VirtualBox con Docker instalado — pendiente de confirmar si es alcanzable por SSH desde este host o si los comandos hay que correrlos manualmente en la VM.
-- [ ] `docker compose -f docker-compose.prod.yml up -d --build` en la VM.
-- [ ] Configurar Cloudflare Tunnel apuntando al backend de la VM — el login de `cloudflared` es un flujo de navegador atado a la cuenta del usuario, tiene que hacerlo él aunque Claude prepare los comandos exactos.
-- [ ] Configurar Cloudflare Pro (WAF, DDoS) delante del túnel.
-- [ ] Desplegar frontend en Vercel apuntando al dominio del túnel (Vercel sí está conectado y confirmado: se ve la cuenta y sus proyectos existentes).
-- [ ] Actualizar `CORS_ORIGINS` en el `.env` de la VM con el dominio real de Vercel una vez asignado.
-- [ ] Verificar CORS y WSS en producción end-to-end.
+### Despliegue en la VM y Vercel ✅
+- [x] **GitHub:** no había `gh` CLI ni conector disponible en este entorno. El usuario creó el repo vacío (`git@github.com:JVIERAD/chatweb.git`) y el push funcionó directo con las credenciales SSH de GitHub ya configuradas en Windows.
+- [x] **Acceso SSH a la VM:** el usuario ya tenía la VM Debian corriendo con Docker instalado y accesible por SSH (`ssh javier@127.0.0.1 -p 2222` desde el host, port-forward de VirtualBox). Se generó un keypair dedicado (`~/.ssh/chatweb_vm`) para no depender de contraseña en cada comando.
+- [x] `docker compose -f docker-compose.prod.yml up -d --build` corrido en la VM — backend, Postgres y Redis arriba, migraciones aplicadas, `/health` respondiendo. Puerto del backend en `127.0.0.1:8001` (no 8000: esa VM ya corre otro proyecto, SistemaGrinWeb, que lo ocupa).
+- [x] **Cloudflare Tunnel:** el usuario decidió no comprar dominio todavía — se usa un *quick tunnel* anónimo (`cloudflared tunnel --url http://localhost:8001`), sin cuenta ni DNS propio. Contrapartida aceptada conscientemente: la URL (`https://nylon-knife-park-essex.trycloudflare.com` en el momento de escribir esto) es efímera y cambia cada vez que se reinicia `cloudflared` o la VM — hay que actualizar `VITE_API_URL`/`VITE_WS_URL` en Vercel manualmente cuando eso pase. Sin Cloudflare Pro/WAF por la misma razón (no hay dominio propio todavía).
+- [x] **Frontend en Vercel:** el usuario conectó el repo de GitHub a Vercel desde el dashboard (Root Directory `frontend`, variables `VITE_API_URL`/`VITE_WS_URL` apuntando al túnel) — no había herramienta MCP para hacer el link GitHub↔Vercel ni gestionar env vars, solo un `deploy_to_vercel` de subida de archivos que no aplicaba aquí. Dominio resultante: `https://chatweb-plum-nu.vercel.app`.
+- [x] `CORS_ORIGINS` actualizado en el `.env` de la VM con el dominio real de Vercel, backend reiniciado para tomarlo.
+- [x] **Fix post-deploy:** rutas de React Router daban 404 en Vercel al navegar directo (ej. `/register`) — faltaba el rewrite a `index.html` para SPAs. Se agregó `frontend/vercel.json` con `{"rewrites": [{"source": "/(.*)", "destination": "/index.html"}]}`, confirmado con el redeploy automático.
+- [x] **Validación end-to-end en producción real** (no local, no curl contra Docker — el dominio de Vercel + el túnel de Cloudflare reales), con dos usuarios de prueba (`prod_test_javier2`, `prod_test_maria`, quedaron en la BD de producción, sin borrar — no hay endpoint de borrar cuenta en el MVP): registro, login, logout, búsqueda de usuario, solicitud de contacto, aceptar solicitud, chat en tiempo real por WSS a través del túnel (mensaje entregado y persistido, confirmado desde ambas cuentas), presencia en línea/fuera de línea reflejando conexiones WebSocket reales, bloquear, desbloquear, borrar conversación, eliminar contacto. Todo correcto.
+
+**Nota sobre el método de validación:** en esta sesión el pane de navegador usado para probar no tenía foco visual estable entre pestañas, y los clics simulados en botones simples (login/logout) no siempre llegaban al DOM de forma confiable — se resolvió recargando la página antes de cada clic. Los diálogos nativos `confirm()` (usados en "borrar conversación"/"eliminar contacto") se descartan automáticamente en este entorno de pruebas, así que esas dos acciones se validaron llamando directo a los mismos endpoints que usa el frontend (`DELETE /contacts/{id}/messages`, `DELETE /contacts/{id}`), confirmando el resultado en la base de datos real. El resto (registro, login, búsqueda, solicitud, aceptar, mensaje en tiempo real, bloquear, desbloquear) se hizo con clics reales en la UI desplegada.
 
 ## Fuera de alcance del MVP (backlog futuro)
 No implementar sin que el usuario lo pida explícitamente:
