@@ -74,14 +74,24 @@ La documentación de la Fase 1 asumía que la presencia se resolvería en Redis.
 - El token del JWT viaja en la query string de la URL del WebSocket (`?token=...`), no en un header. Es el patrón estándar para WebSocket nativo del navegador (no soporta headers custom en el handshake), pero implica que el token puede quedar en logs de acceso de proxies/CDN intermedios (Cloudflare). Aceptable para el MVP; si en el futuro esto preocupa, la alternativa es autenticar con un mensaje inicial después de conectar en vez de vía URL.
 - El envío de mensajes respeta la tabla `blocks` (bloqueo en cualquier dirección impide enviar), cerrando la nota pendiente que quedó de la Fase 4.
 
-## Fase 6 — Frontend
-- [ ] Setup React + Vite, estructura de carpetas, cliente HTTP y WebSocket.
-- [ ] Pantallas: registro, login, recuperación de contraseña.
-- [ ] Búsqueda de usuarios + envío de solicitudes.
-- [ ] Bandeja de solicitudes recibidas (aceptar/rechazar).
-- [ ] Lista de contactos con estado en línea/fuera de línea.
-- [ ] Interfaz de chat (historial + envío/recepción en tiempo real).
-- [ ] Acciones de gestión de contacto (bloquear/desbloquear/eliminar/borrar conversación).
+## Fase 6 — Frontend ✅
+- [x] Setup React + Vite, estructura de carpetas (`api/`, `context/`, `pages/`, `components/`), cliente HTTP (`fetch` propio, sin axios) y WebSocket. Única dependencia nueva: `react-router-dom`.
+- [x] Pantallas: login, registro, olvidé mi contraseña, restablecer contraseña (lee el token desde `?token=` en la URL).
+- [x] Búsqueda de usuarios (debounced) + envío de solicitudes desde los resultados.
+- [x] Bandeja de solicitudes recibidas (aceptar/rechazar).
+- [x] Lista de contactos con estado en línea/fuera de línea en tiempo real.
+- [x] Interfaz de chat: historial vía REST al abrir la conversación + envío/recepción en tiempo real vía el WebSocket único de la sesión (`ChatContext`), con reconexión automática simple si se cae la conexión.
+- [x] Acciones de gestión de contacto: bloquear/desbloquear (idempotentes, reflejan `blocked_by_me`/`blocked_by_them`), eliminar contacto, borrar conversación — con confirmación antes de las acciones destructivas.
+- [x] Validado en un navegador real (no solo build/typecheck): dos usuarios registrados, solicitud enviada y aceptada, mensajes en tiempo real en ambas direcciones sin recargar, bloqueo con banner de error en tiempo real para el usuario bloqueado, desbloqueo, y eliminación de contacto reflejada al instante en la UI.
+
+Fixes encontrados al construir el frontend:
+- **`ChatContext` ignoraba los eventos `type: "error"` del WebSocket** (por ejemplo, al intentar escribirle a alguien que te bloqueó) — no había forma de que el usuario supiera por qué su mensaje no llegaba. Se agregó `wsError` + un banner visible en la app.
+- **`tsconfig.node.json` emitía `vite.config.js`/`.d.ts` al root del proyecto** en vez de solo tipar — faltaba una config de salida para el build compuesto (`tsc -b`). Corregido con un `outDir` dentro de `node_modules/` (ya ignorado por git); se agregó `*.tsbuildinfo` a `.gitignore`.
+- Faltaba `frontend/.env` real (solo existía `.env.example`) — sin él, todas las llamadas a la API fallan silenciosamente con una URL rota. Se creó localmente (gitignored); cualquiera que clone el repo necesita copiar `.env.example` a `.env` antes de `npm run dev`.
+
+Simplificaciones conscientes, no bugs:
+- Las nuevas solicitudes de contacto y los cambios de bloqueo **no se empujan en tiempo real** al otro usuario (no hay evento WS para eso, solo para mensajes y presencia) — se ven al recargar o al reabrir la app. El envío de mensajes sí valida el bloqueo en tiempo real del lado del servidor pase lo que pase en la UI del otro usuario.
+- El JWT se guarda en `localStorage` (no una cookie httpOnly) — más simple de implementar sin tocar el backend, aceptable para el MVP dado que ya se descartó E2E; es una superficie de XSS a tener en cuenta si esto avanza más allá del MVP.
 
 ## Fase 7 — Integración y pruebas locales
 - [ ] `docker compose up` levantando backend + Postgres + Redis end-to-end.

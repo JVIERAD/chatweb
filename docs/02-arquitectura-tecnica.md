@@ -41,6 +41,12 @@ chatweb/
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
+│   │   ├── api/          # cliente fetch + módulos por dominio (auth, users, contacts)
+│   │   ├── context/       # AuthContext (token/usuario) y ChatContext (WebSocket + estado)
+│   │   ├── pages/          # pantallas: login, registro, recuperación, app de chat
+│   │   ├── components/      # Sidebar, ContactList, SearchBar, ChatWindow, etc.
+│   │   ├── types.ts          # tipos TS reflejando los schemas del backend
+│   │   └── styles.css         # una sola hoja de estilos global (sin CSS Modules)
 │   ├── vite.config.ts
 │   └── package.json
 ├── docker-compose.yml

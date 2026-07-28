@@ -30,6 +30,8 @@ Plataforma web de chat 1 a 1 (estilo WhatsApp Web) sin apps móviles: registro c
 - Registro y login son pasos separados — `/auth/register` no devuelve token, el usuario debe loguearse después.
 - No hay proveedor de email configurado todavía (`app/core/email.py` es un stub que solo loguea) — pendiente de decidir antes de la Fase 8.
 - Chat en tiempo real: WebSocket único por usuario (`/ws/chat?token=<jwt>`), multiplexado por `contact_id`. Presencia en línea/fuera de línea vive en memoria del backend (`app/websockets/manager.py`), no en Redis — válido mientras el backend sea una sola instancia (ver decisión en `docs/03-roadmap-fases.md`, Fase 5).
+- Frontend: React + Vite puro (sin CSS Modules ni librería de estado — Context + hooks alcanza). Token JWT en `localStorage`. Un solo WebSocket por sesión, abierto en `ChatContext`, no uno por conversación. Nuevas solicitudes de contacto y cambios de bloqueo no llegan en tiempo real al otro usuario (solo mensajes y presencia) — se ven al recargar.
+- `frontend/.env` no está en el repo (gitignored) — hay que copiarlo de `frontend/.env.example` antes de `npm run dev`, si no todas las llamadas a la API fallan.
 - Presencia limitada a en línea/fuera de línea (nada de "escribiendo...", ni visto/entregado).
 - Búsqueda de usuarios por username exacto (con sugerencias parecidas), no búsqueda difusa abierta. `username` es único sin distinguir mayúsculas/minúsculas en toda la app (búsqueda, login, registro).
 - Rate limit en solicitudes de contacto: 20/hora/usuario, ventana fija en Redis.
@@ -47,4 +49,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 5 completas — el backend cubre todo el MVP funcional (auth, contactos, chat en tiempo real). Siguiente: Fase 6 (frontend en React + Vite).
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 6 completas — el MVP funcional está completo de punta a punta (backend + frontend), validado en un navegador real con dos usuarios chateando en tiempo real. Siguiente: Fase 7 (integración/pruebas end-to-end con todo dockerizado) y Fase 8 (despliegue).
