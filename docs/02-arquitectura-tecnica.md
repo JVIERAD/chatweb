@@ -31,10 +31,11 @@ chatweb/
 │   ├── app/
 │   │   ├── main.py
 │   │   ├── models/         # SQLAlchemy models
+│   │   ├── schemas/        # Pydantic request/response models
 │   │   ├── routers/        # endpoints REST
 │   │   ├── websockets/     # gestor de conexiones WS, chat en tiempo real
-│   │   ├── auth/           # JWT, bcrypt, dependencias de auth
-│   │   └── core/           # config, conexión DB/Redis
+│   │   ├── auth/           # JWT, bcrypt, sesión única (Redis), dependencias de auth
+│   │   └── core/           # config, conexión DB/Redis, email (stub)
 │   ├── alembic/            # migraciones
 │   ├── requirements.txt
 │   └── Dockerfile

@@ -11,4 +11,5 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     username: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     # Solo se usa para recuperación de contraseña, nunca para login (ver docs/01-especificacion-funcional.md).
-    backup_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    # unique=True: la recuperación busca al usuario por este campo, no puede haber ambigüedad.
+    backup_email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)

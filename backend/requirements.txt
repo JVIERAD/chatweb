@@ -4,8 +4,9 @@ sqlalchemy[asyncio]
 asyncpg
 alembic
 python-jose[cryptography]
-passlib[bcrypt]
+bcrypt
 python-multipart
 redis
 python-dotenv
 pydantic-settings
+email-validator

@@ -20,11 +20,18 @@ Notas de diseño para retomar en fases siguientes:
 - Borrar un `contact` (Fase 4, "eliminar contacto") borra en cascada sus `messages` por FK `ON DELETE CASCADE`. "Borrar conversación" sin eliminar el contacto es una operación de aplicación (borrar filas de `messages` por `contact_id`), no un cascade de la BD.
 - Presencia (en línea/fuera de línea) queda fuera de estas tablas — se resuelve en Redis en la Fase 5.
 
-## Fase 2 — Autenticación
-- [ ] Registro (username + password + correo de respaldo), hash con bcrypt.
-- [ ] Login → emisión de JWT, sesión única por usuario (invalidar token anterior al loguear en otro dispositivo).
-- [ ] Recuperación de contraseña vía correo de respaldo.
-- [ ] Middlewares/dependencias de autenticación para rutas protegidas.
+## Fase 2 — Autenticación ✅
+- [x] Registro (username + password + correo de respaldo), hash con bcrypt (`app/routers/auth.py::register`). Es un paso separado del login — no devuelve token (decisión explícita del usuario).
+- [x] Login → emisión de JWT, sesión única por usuario vía Redis (`app/auth/sessions.py`) — loguear en un dispositivo nuevo invalida el token anterior, verificado end-to-end.
+- [x] Recuperación de contraseña vía correo de respaldo (`/auth/password-reset/request` + `/auth/password-reset/confirm`), token de un solo uso en Redis con TTL de 30 min. Cambiar la contraseña también cierra la sesión activa.
+- [x] Dependencia `get_current_user` (`app/auth/dependencies.py`) para proteger rutas — valida JWT + sesión Redis.
+- [x] Validado end-to-end con `docker compose` + curl: registro, duplicados (409), login, `/auth/me` protegido, invalidación por sesión única (401), reset de contraseña completo, reutilización de token de reset rechazada (400).
+
+Decisiones tomadas en esta fase:
+- Duración del JWT: 60 minutos (confirmado explícitamente por el usuario — no expira en días, expira por tiempo corto; la sesión única es una regla aparte).
+- `backup_email` es `unique` en la BD (migración `5d97ee6946e4`) — la recuperación de contraseña necesita identificar un único usuario sin ambigüedad.
+- Hash de contraseñas con el paquete `bcrypt` directamente (no `passlib`) — passlib 1.7.4 tiene un bug de compatibilidad conocido con bcrypt ≥4.1 (falla al leer `bcrypt.__about__`).
+- **Pendiente real, no bloqueante:** no hay proveedor de email configurado. `app/core/email.py` es un stub que solo loguea el token de reset — hay que decidir un proveedor (SMTP/Resend/SendGrid/etc.) antes de la Fase 8 (despliegue).
 
 ## Fase 3 — Búsqueda y solicitudes de contacto
 - [ ] Endpoint de búsqueda por username exacto + sugerencias parecidas.
