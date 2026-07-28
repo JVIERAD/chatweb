@@ -8,14 +8,16 @@ import type { UserPublic } from "../types";
 
 const DEBOUNCE_MS = 350;
 
+type ResultStatus = "none" | "contact" | "pending_sent" | "pending_received";
+
 export function SearchBar() {
   const { token } = useAuth();
-  const { sendContactRequest } = useChat();
+  const { contacts, sentRequests, receivedRequests, sendContactRequest } = useChat();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UserPublic[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sentTo, setSentTo] = useState<Set<string>>(new Set());
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token || query.trim().length === 0) {
@@ -45,13 +47,24 @@ export function SearchBar() {
     };
   }, [query, token]);
 
+  // Ya son contactos / ya hay una solicitud de por medio: se calcula con lo que
+  // el ChatContext ya tiene cargado, sin pedirle nada nuevo al backend.
+  const statusFor = (userId: string): ResultStatus => {
+    if (contacts.some((c) => c.user.id === userId)) return "contact";
+    if (sentRequests.some((r) => r.receiver.id === userId)) return "pending_sent";
+    if (receivedRequests.some((r) => r.sender.id === userId)) return "pending_received";
+    return "none";
+  };
+
   const handleSendRequest = async (userId: string) => {
     setError(null);
+    setSendingId(userId);
     try {
       await sendContactRequest(userId);
-      setSentTo((prev) => new Set(prev).add(userId));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo enviar la solicitud");
+    } finally {
+      setSendingId(null);
     }
   };
 
@@ -71,18 +84,26 @@ export function SearchBar() {
           {!loading && !error && results.length === 0 && (
             <p className="search-status">Sin resultados para "{query}"</p>
           )}
-          {results.map((user) => (
-            <div key={user.id} className="search-result-row">
-              <span className="username">{user.username}</span>
-              <button
-                type="button"
-                disabled={sentTo.has(user.id)}
-                onClick={() => handleSendRequest(user.id)}
-              >
-                {sentTo.has(user.id) ? "Enviada" : "Enviar solicitud"}
-              </button>
-            </div>
-          ))}
+          {results.map((user) => {
+            const status = statusFor(user.id);
+            return (
+              <div key={user.id} className="search-result-row">
+                <span className="username">{user.username}</span>
+                {status === "contact" && <span className="badge">Ya son contactos</span>}
+                {status === "pending_sent" && <span className="badge">Solicitud pendiente</span>}
+                {status === "pending_received" && <span className="badge">Te envió una solicitud</span>}
+                {status === "none" && (
+                  <button
+                    type="button"
+                    disabled={sendingId === user.id}
+                    onClick={() => handleSendRequest(user.id)}
+                  >
+                    {sendingId === user.id ? "Enviando…" : "Enviar solicitud"}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
