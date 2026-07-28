@@ -119,14 +119,26 @@ Revisión honesta de "¿qué falta para llamar a esto MVP terminado?", hecha ant
 - **Proveedor de email real** — sigue como stub (`app/core/email.py`). El usuario no tiene todavía un dominio propio para verificar en Resend (necesario para poder enviar a los correos de respaldo de usuarios reales, no solo a la cuenta del propio desarrollador) ni decidió una alternativa (ej. Brevo, con verificación más liviana). Queda pendiente de decidir antes de que el sistema reciba usuarios reales — no bloquea el MVP local ni el despliegue de infraestructura en sí.
 - Notificación en tiempo real de nuevas solicitudes de contacto y cambios de bloqueo — se mantiene como estaba (se ven al recargar), ver Fase 6.
 
-## Fase 8 — Despliegue
-- [ ] VM Debian en VirtualBox con Docker instalado.
-- [ ] `docker compose up -d` en la VM (backend + Postgres + Redis).
-- [ ] Configurar Cloudflare Tunnel apuntando al backend de la VM.
+## Fase 8 — Despliegue (en curso)
+
+### Endurecimiento previo (código) ✅
+Los 5 puntos que se identificaron como "esto es trabajo de la Fase 8, no del MVP en sí" ya están resueltos en el código, validados localmente antes de tocar la VM:
+
+- [x] **`JWT_SECRET` real + fail-fast en producción.** `app/core/config.py` agrega `ENVIRONMENT` (default `"development"`) y, si `ENVIRONMENT=production` y `JWT_SECRET` tiene menos de 32 caracteres, el backend se niega a arrancar con un `RuntimeError` explícito — por longitud, no comparando contra un string fijo, así cualquier placeholder corto lo dispara sin tener que enumerarlos. Probado ambos casos: con secreto corto falla con traceback claro, con un secreto real de 64 caracteres (`openssl rand -hex 32` / `secrets.token_hex(32)`) arranca normal. **Nota real de esta validación:** el primer intento de probar el fail-fast no disparó porque comparaba contra el string exacto `"change-me"`, y el `.env` local tenía `"change-me-in-production"` (de `.env.example`) — de ahí el cambio a chequeo por longitud en vez de texto exacto. También se acortó el placeholder de `.env.prod.example` (`CAMBIAR_ESTO_por_un_secreto_real` medía exactamente 32 caracteres, justo en el límite y no disparaba el chequeo) a `CAMBIAR-ESTO`, inequívocamente corto.
+- [x] **`_client_ip()` confía en `CF-Connecting-IP` / `X-Forwarded-For`** (`app/routers/auth.py`) — antes usaba `request.client.host` directo. Probado con curl: sin el header usa la IP de conexión directa; con `CF-Connecting-IP: 203.0.113.55` simulado, el rate limit se aplica a esa IP, no a la de conexión. Esto es seguro solo porque el backend no queda expuesto sin pasar por Cloudflare (ver el siguiente punto) — si alguna vez se expusiera también directo, cualquiera podría falsificar el header para saltarse el rate limit.
+- [x] **`docker-compose.prod.yml`** (nuevo archivo, no reemplaza el de desarrollo) — sin `--reload` ni código montado como volumen (imagen autocontenida), `restart: unless-stopped`, Postgres/Redis sin puertos publicados al host (solo alcanzables por la red interna de Docker), puerto del backend publicado solo en `127.0.0.1` (para que únicamente Cloudflare Tunnel corriendo en la misma VM pueda llegar a él), y `POSTGRES_PASSWORD` obligatorio por variable de entorno sin valor por defecto. Validado con `docker compose -f docker-compose.prod.yml config`: falla con mensaje claro sin `POSTGRES_PASSWORD`, pasa con uno definido.
+- [x] **`.env.prod.example`** — plantilla para el `.env` real de la VM, con recordatorios de generar `JWT_SECRET`/`POSTGRES_PASSWORD` reales y mantener `DATABASE_URL` en sync con las credenciales de Postgres. `.env.prod` (el archivo real, cuando exista) se agregó a `.gitignore`.
+- [x] Los 5 puntos se probaron de verdad contra el backend corriendo (no solo lectura de código): fail-fast con secreto corto/largo, header de IP con/sin `CF-Connecting-IP`, y validación de sintaxis + variable requerida del compose de producción.
+
+### Pendiente (requiere acceso que Claude no tiene desde este entorno)
+- [ ] **GitHub:** no hay `gh` CLI instalado ni un conector de GitHub disponible en este entorno — confirmado buscando explícitamente. El repositorio hay que crearlo por fuera; una vez exista (vacío) y se tenga la URL, se puede intentar `git push` desde acá para ver si las credenciales de Git ya guardadas en Windows alcanzan.
+- [ ] VM Debian en VirtualBox con Docker instalado — pendiente de confirmar si es alcanzable por SSH desde este host o si los comandos hay que correrlos manualmente en la VM.
+- [ ] `docker compose -f docker-compose.prod.yml up -d --build` en la VM.
+- [ ] Configurar Cloudflare Tunnel apuntando al backend de la VM — el login de `cloudflared` es un flujo de navegador atado a la cuenta del usuario, tiene que hacerlo él aunque Claude prepare los comandos exactos.
 - [ ] Configurar Cloudflare Pro (WAF, DDoS) delante del túnel.
-- [ ] Desplegar frontend en Vercel apuntando al dominio del túnel.
+- [ ] Desplegar frontend en Vercel apuntando al dominio del túnel (Vercel sí está conectado y confirmado: se ve la cuenta y sus proyectos existentes).
+- [ ] Actualizar `CORS_ORIGINS` en el `.env` de la VM con el dominio real de Vercel una vez asignado.
 - [ ] Verificar CORS y WSS en producción end-to-end.
-- [ ] **Nuevo, encontrado en el pulido:** configurar confianza en el header de IP real del cliente (`CF-Connecting-IP` de Cloudflare, o `X-Forwarded-For`) — hoy `_client_ip()` en `app/routers/auth.py` usa `request.client.host` directo, que detrás de un túnel/proxy va a devolver la IP del túnel, no la del visitante. Sin este ajuste, los rate limits por IP (registro y recuperación de contraseña) terminarían agrupando a todos los usuarios reales bajo una sola IP aparente.
 
 ## Fuera de alcance del MVP (backlog futuro)
 No implementar sin que el usuario lo pida explícitamente:

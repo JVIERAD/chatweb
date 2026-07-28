@@ -40,9 +40,20 @@ PASSWORD_RESET_REQUEST_RATE_WINDOW_SECONDS = 60 * 60
 
 
 def _client_ip(request: Request) -> str:
-    # Detrás de Cloudflare Tunnel (Fase 8) esto va a devolver la IP del túnel,
-    # no la del visitante real, hasta que se configure confianza en el header
-    # CF-Connecting-IP / X-Forwarded-For. Ver docs/03-roadmap-fases.md.
+    # CF-Connecting-IP lo agrega Cloudflare con la IP real del visitante,
+    # aunque la conexión llegue por el túnel. Solo es confiable porque el
+    # backend NO queda expuesto directamente a internet (ver
+    # docker-compose.prod.yml: el puerto del backend se publica solo en
+    # 127.0.0.1) — si algún día se expone también sin pasar por Cloudflare,
+    # cualquiera podría falsificar este header para saltarse el rate limit.
+    cf_connecting_ip = request.headers.get("CF-Connecting-IP")
+    if cf_connecting_ip:
+        return cf_connecting_ip
+
+    forwarded_for = request.headers.get("X-Forwarded-For")
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip()
+
     return request.client.host if request.client else "unknown"
 
 

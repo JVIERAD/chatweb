@@ -1,0 +1,49 @@
+# Compose para la VM (producción) — NO usar en desarrollo local, ahí sigue
+# siendo docker-compose.yml (docker compose up, sin -f).
+#
+# Uso en la VM:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Diferencias clave respecto al compose de desarrollo:
+# - Sin --reload ni el código montado como volumen: la imagen es autocontenida,
+#   corre exactamente lo que se construyó, no lo que haya en el filesystem.
+# - restart: unless-stopped, para que sobreviva un reinicio de la VM.
+# - Postgres/Redis NO publican puertos al host — solo son alcanzables desde
+#   `backend` por la red interna de Docker. Nada que exponer si nadie más
+#   los necesita.
+# - El puerto del backend se publica solo en 127.0.0.1, no en 0.0.0.0: el
+#   único que debe llegar a él es Cloudflare Tunnel corriendo en la misma VM.
+#   Si además quedara alcanzable desde la red externa, cualquiera podría
+#   saltarse el WAF/DDoS de Cloudflare Pro y también falsificar el header
+#   CF-Connecting-IP que usan los rate limits (ver app/routers/auth.py).
+# - La contraseña de Postgres es obligatoria vía variable de entorno (no hay
+#   valor por defecto) — falla explícito si el .env no la define.
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - redis
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-chatweb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definí POSTGRES_PASSWORD en .env, no hay valor por defecto en producción}
+      POSTGRES_DB: ${POSTGRES_DB:-chatweb}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
