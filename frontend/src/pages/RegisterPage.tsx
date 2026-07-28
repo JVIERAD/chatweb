@@ -13,11 +13,13 @@ export function RegisterPage() {
   const [password, setPassword] = useState("");
   const [backupEmail, setBackupEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [emailAlreadyRegistered, setEmailAlreadyRegistered] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    setEmailAlreadyRegistered(false);
 
     if (!USERNAME_PATTERN.test(username)) {
       setError("El username debe tener 3-30 caracteres: letras, números, '.' o '_'.");
@@ -36,7 +38,14 @@ export function RegisterPage() {
         state: { message: "Cuenta creada. Ahora inicia sesión." },
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudo crear la cuenta");
+      if (err instanceof ApiError) {
+        setError(err.message);
+        // El backend distingue username duplicado de correo duplicado en el mensaje;
+        // solo en el segundo caso tiene sentido ofrecer el atajo a recuperar contraseña.
+        setEmailAlreadyRegistered(err.status === 409 && err.message.includes("correo"));
+      } else {
+        setError("No se pudo crear la cuenta");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -79,6 +88,11 @@ export function RegisterPage() {
         <p className="auth-hint">Solo se usa para recuperar tu contraseña, nunca para iniciar sesión.</p>
 
         {error && <p className="auth-error">{error}</p>}
+        {emailAlreadyRegistered && (
+          <p className="auth-info">
+            <Link to="/forgot-password">Recuperar contraseña de esa cuenta</Link>
+          </p>
+        )}
 
         <button type="submit" disabled={submitting}>
           {submitting ? "Creando…" : "Crear cuenta"}

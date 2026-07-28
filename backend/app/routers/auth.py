@@ -14,7 +14,12 @@ from app.core.database import get_db
 from app.core.email import send_password_reset_email
 from app.core.redis import get_redis
 from app.models import User
-from app.schemas.auth import PasswordResetConfirm, PasswordResetRequest, Token
+from app.schemas.auth import (
+    PasswordResetConfirm,
+    PasswordResetConfirmResponse,
+    PasswordResetRequest,
+    Token,
+)
 from app.schemas.user import UserCreate, UserPublic
 
 router = APIRouter()
@@ -31,7 +36,11 @@ async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)) -> U
 
     existing_email = await db.scalar(select(User).where(User.backup_email == payload.backup_email))
     if existing_email is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "El correo de respaldo ya está en uso")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Ese correo ya está vinculado a una cuenta. Si es tuya, usa la opción "
+            "'¿Olvidaste tu contraseña?' para recuperar el acceso.",
+        )
 
     user = User(
         username=payload.username,
@@ -85,17 +94,19 @@ async def request_password_reset(
         await redis.set(
             f"{PASSWORD_RESET_PREFIX}:{reset_token}", str(user.id), ex=PASSWORD_RESET_TTL_SECONDS
         )
-        await send_password_reset_email(to=user.backup_email, reset_token=reset_token)
+        await send_password_reset_email(
+            to=user.backup_email, username=user.username, reset_token=reset_token
+        )
     # Respuesta genérica exista o no el correo, para no filtrar qué cuentas están registradas.
     return {"detail": "Si el correo está registrado, se enviaron instrucciones de recuperación"}
 
 
-@router.post("/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/password-reset/confirm", response_model=PasswordResetConfirmResponse)
 async def confirm_password_reset(
     payload: PasswordResetConfirm,
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
-) -> None:
+) -> User:
     key = f"{PASSWORD_RESET_PREFIX}:{payload.token}"
     user_id = await redis.get(key)
     if user_id is None:
@@ -110,3 +121,5 @@ async def confirm_password_reset(
     await redis.delete(key)
     # Fuerza a re-loguearse en todos los dispositivos tras cambiar la contraseña.
     await end_session(redis, str(user.id))
+    # Se devuelve el username para que el usuario sepa con qué cuenta iniciar sesión.
+    return user

@@ -13,3 +13,9 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str = Field(min_length=8, max_length=72)
+
+
+class PasswordResetConfirmResponse(BaseModel):
+    model_config = {"from_attributes": True}
+
+    username: str

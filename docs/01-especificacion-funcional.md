@@ -9,6 +9,7 @@ Reglas de negocio cerradas. No reabrir ni cambiar estas decisiones sin que el us
 - Login: username + password → JWT.
 - Contraseñas: hasheadas con **bcrypt**.
 - Recuperación de contraseña: vía el correo de respaldo (flujo estilo "olvidé mi contraseña" tradicional, con link o código enviado a ese correo).
+- Registro con un correo de respaldo ya usado por otra cuenta: se rechaza (409) con un mensaje explícito indicando que ese correo ya está vinculado a una cuenta y que use "¿Olvidaste tu contraseña?" para recuperar el acceso — el frontend además muestra un link directo a esa pantalla. El correo (y la pantalla de confirmación tras completar el reset) muestran el username de la cuenta, porque quien llega a este punto probablemente no recuerda con qué username se registró.
 
 ## 2. Sesiones
 

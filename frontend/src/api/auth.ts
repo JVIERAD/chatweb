@@ -27,4 +27,4 @@ export const requestPasswordReset = (backup_email: string) =>
   api.post<{ detail: string }>("/auth/password-reset/request", { backup_email });
 
 export const confirmPasswordReset = (token: string, new_password: string) =>
-  api.post<void>("/auth/password-reset/confirm", { token, new_password });
+  api.post<{ username: string }>("/auth/password-reset/confirm", { token, new_password });

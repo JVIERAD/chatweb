@@ -8,7 +8,7 @@ export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
   const [newPassword, setNewPassword] = useState("");
-  const [done, setDone] = useState(false);
+  const [resetUsername, setResetUsername] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -23,8 +23,8 @@ export function ResetPasswordPage() {
 
     setSubmitting(true);
     try {
-      await confirmPasswordReset(token, newPassword);
-      setDone(true);
+      const { username } = await confirmPasswordReset(token, newPassword);
+      setResetUsername(username);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "El enlace no es válido o ya expiró");
     } finally {
@@ -51,9 +51,12 @@ export function ResetPasswordPage() {
       <form className="auth-card" onSubmit={handleSubmit}>
         <h1>Nueva contraseña</h1>
 
-        {done ? (
+        {resetUsername ? (
           <>
-            <p className="auth-info">Tu contraseña se actualizó correctamente.</p>
+            <p className="auth-info">
+              Tu contraseña se actualizó correctamente. Tu username es <strong>{resetUsername}</strong>,
+              ya puedes iniciar sesión con él.
+            </p>
             <div className="auth-links">
               <Link to="/login">Iniciar sesión</Link>
             </div>
