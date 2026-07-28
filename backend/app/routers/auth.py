@@ -4,7 +4,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user
@@ -25,7 +25,7 @@ PASSWORD_RESET_TTL_SECONDS = 30 * 60
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)) -> User:
-    existing = await db.scalar(select(User).where(User.username == payload.username))
+    existing = await db.scalar(select(User).where(func.lower(User.username) == payload.username.lower()))
     if existing is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "El username ya está en uso")
 
@@ -50,7 +50,7 @@ async def login(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ) -> Token:
-    user = await db.scalar(select(User).where(User.username == form_data.username))
+    user = await db.scalar(select(User).where(func.lower(User.username) == form_data.username.lower()))
     if user is None or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Username o contraseña incorrectos")
 

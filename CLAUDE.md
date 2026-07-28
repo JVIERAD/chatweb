@@ -30,8 +30,8 @@ Plataforma web de chat 1 a 1 (estilo WhatsApp Web) sin apps móviles: registro c
 - Registro y login son pasos separados — `/auth/register` no devuelve token, el usuario debe loguearse después.
 - No hay proveedor de email configurado todavía (`app/core/email.py` es un stub que solo loguea) — pendiente de decidir antes de la Fase 8.
 - Presencia limitada a en línea/fuera de línea (nada de "escribiendo...", ni visto/entregado).
-- Búsqueda de usuarios por username exacto (con sugerencias parecidas), no búsqueda difusa abierta.
-- Rate limit en solicitudes de contacto (~20/hora/usuario).
+- Búsqueda de usuarios por username exacto (con sugerencias parecidas), no búsqueda difusa abierta. `username` es único sin distinguir mayúsculas/minúsculas en toda la app (búsqueda, login, registro).
+- Rate limit en solicitudes de contacto: 20/hora/usuario, ventana fija en Redis.
 - Stickers, imágenes, llamadas, grupos y multi-dispositivo quedan fuera del MVP — ver `docs/00-idea-proyecto.md` y `docs/03-roadmap-fases.md`.
 
 Si una tarea pareciera requerir romper alguna de estas reglas, preguntar al usuario antes de hacerlo — no asumir.
@@ -46,4 +46,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0, Fase 1 (backend base) y Fase 2 (autenticación: registro, login, sesión única, recuperación de contraseña) completas. Siguiente: Fase 3 (búsqueda de usuarios y solicitudes de contacto).
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0, Fase 1 (backend base), Fase 2 (autenticación) y Fase 3 (búsqueda de usuarios y solicitudes de contacto) completas. Siguiente: Fase 4 (gestión de contactos: bloquear/desbloquear, eliminar contacto, borrar conversación).

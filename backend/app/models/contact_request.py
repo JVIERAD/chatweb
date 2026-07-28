@@ -4,10 +4,11 @@ from datetime import datetime
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.user import User
 
 
 class ContactRequestStatus(str, enum.Enum):
@@ -45,3 +46,6 @@ class ContactRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         nullable=False,
     )
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    sender: Mapped[User] = relationship(foreign_keys=[sender_id])
+    receiver: Mapped[User] = relationship(foreign_keys=[receiver_id])

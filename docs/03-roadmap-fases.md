@@ -33,10 +33,17 @@ Decisiones tomadas en esta fase:
 - Hash de contraseñas con el paquete `bcrypt` directamente (no `passlib`) — passlib 1.7.4 tiene un bug de compatibilidad conocido con bcrypt ≥4.1 (falla al leer `bcrypt.__about__`).
 - **Pendiente real, no bloqueante:** no hay proveedor de email configurado. `app/core/email.py` es un stub que solo loguea el token de reset — hay que decidir un proveedor (SMTP/Resend/SendGrid/etc.) antes de la Fase 8 (despliegue).
 
-## Fase 3 — Búsqueda y solicitudes de contacto
-- [ ] Endpoint de búsqueda por username exacto + sugerencias parecidas.
-- [ ] Enviar / aceptar / rechazar solicitud de contacto.
-- [ ] Rate limiting sobre el envío de solicitudes (~20/hora/usuario).
+## Fase 3 — Búsqueda y solicitudes de contacto ✅
+- [x] Endpoint de búsqueda `GET /users/search?q=` — username exacto (case-insensitive) + sugerencias por coincidencia parcial (`ILIKE`), excluye al propio usuario.
+- [x] Enviar (`POST /contact-requests`) / listar recibidas y enviadas / aceptar / rechazar solicitud de contacto.
+- [x] Rate limiting sobre el envío de solicitudes (20/hora/usuario, ventana fija en Redis — `app/core/rate_limit.py`).
+- [x] Validado end-to-end con `docker compose` + curl: búsqueda case-insensitive, solicitud duplicada (409), autosolicitud (400), aceptar → aparece en `GET /contacts` para ambos usuarios con la perspectiva correcta ("el otro usuario"), rechazar → NO crea contacto, reintento tras aceptar (409 "ya son contactos"), rate limit disparando 429 al superar el umbral.
+
+Decisiones y fixes de esta fase:
+- **Username pasa a ser único sin distinguir mayúsculas/minúsculas** (migración `a91f4e66211b`, índice funcional `lower(username)`). Antes solo la unicidad de `backup_email` lo era; esto era una laguna real (permitía "Javier" y "javier" como cuentas distintas) que se hizo evidente al construir la búsqueda. Login y registro también comparan en minúsculas.
+- Se agregaron relaciones ORM (`relationship()`) en `ContactRequest` (sender/receiver) y `Contact` (user_a/user_b) para poder anidar los datos del usuario en las respuestas sin queries manuales adicionales.
+- El envío de solicitudes ya respeta la tabla `blocks` (existe desde la Fase 1) aunque todavía no hay forma de crear bloqueos — eso llega en la Fase 4. Es una validación "muerta" por ahora pero ya lista.
+- El endpoint de solicitudes verifica bloqueo, duplicados (en ambas direcciones) y contacto ya existente antes de aplicar el rate limit, para no gastar cupo en intentos inválidos.
 
 ## Fase 4 — Gestión de contactos
 - [ ] Bloquear / desbloquear contacto.
