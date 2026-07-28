@@ -6,9 +6,10 @@ import type { ContactPublic } from "../types";
 
 interface Props {
   contact: ContactPublic;
+  onBack?: () => void;
 }
 
-export function ChatWindow({ contact }: Props) {
+export function ChatWindow({ contact, onBack }: Props) {
   const { user } = useAuth();
   const { messagesByContact, hasMoreHistoryByContact, loadHistory, loadMoreHistory, sendMessage } =
     useChat();
@@ -66,6 +67,11 @@ export function ChatWindow({ contact }: Props) {
   return (
     <div className="chat-window">
       <header className="chat-window-header">
+        {onBack && (
+          <button type="button" className="back-button" onClick={onBack} aria-label="Volver a la lista de contactos">
+            ←
+          </button>
+        )}
         <span className={`presence-dot ${contact.online ? "online" : "offline"}`} />
         <strong>{contact.user.username}</strong>
         <span className="presence-label">{contact.online ? "en línea" : "fuera de línea"}</span>

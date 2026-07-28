@@ -11,7 +11,7 @@ export function ChatAppPage() {
   const activeContact = contacts.find((c) => c.id === activeContactId) ?? null;
 
   return (
-    <div className="chat-app">
+    <div className={`chat-app ${activeContact ? "has-active-contact" : ""}`}>
       <Sidebar activeContactId={activeContactId} onSelectContact={setActiveContactId} />
       <main className="chat-main">
         {wsError && (
@@ -23,7 +23,7 @@ export function ChatAppPage() {
           </div>
         )}
         {activeContact ? (
-          <ChatWindow contact={activeContact} />
+          <ChatWindow contact={activeContact} onBack={() => setActiveContactId(null)} />
         ) : (
           <div className="chat-empty-state">
             <p>Selecciona un contacto para empezar a chatear.</p>

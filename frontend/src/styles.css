@@ -473,6 +473,16 @@ input {
   color: var(--color-text-muted);
 }
 
+.back-button {
+  display: none;
+  border: none;
+  background: none;
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 4px 8px 4px 0;
+  color: var(--color-text);
+}
+
 .message-list {
   flex: 1;
   overflow-y: auto;
@@ -524,12 +534,12 @@ input {
 
 .message-bubble.mine {
   align-self: flex-end;
-  background: #d9fdd3;
+  background: #f774d9;
 }
 
 .message-bubble.theirs {
   align-self: flex-start;
-  background: var(--color-panel);
+  background: #74f7ec;
 }
 
 .message-input {
@@ -568,4 +578,62 @@ input {
   color: var(--color-danger);
   text-align: center;
   font-size: 0.88rem;
+}
+
+/* ---------- Responsive (móvil) ----------
+   Por encima de 768px el layout no cambia (sidebar + chat lado a lado, como
+   siempre). Por debajo, se muestra una sola columna a la vez —igual que
+   WhatsApp en el celular—: la lista de contactos ocupa toda la pantalla
+   hasta que se elige uno, y ahí pasa a verse solo el chat con un botón "←"
+   para volver. Eso se resuelve con la clase `has-active-contact` en
+   `.chat-app` (agregada en ChatAppPage según haya o no contacto activo),
+   sin duplicar componentes ni lógica. */
+@media (max-width: 768px) {
+  .chat-app {
+    height: 100dvh;
+  }
+
+  .sidebar,
+  .chat-main {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .chat-app:not(.has-active-contact) .chat-main {
+    display: none;
+  }
+
+  .chat-app.has-active-contact .sidebar {
+    display: none;
+  }
+
+  .back-button {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .auth-page {
+    padding: 16px;
+  }
+
+  .auth-card {
+    padding: 24px 20px;
+  }
+
+  .sidebar-header,
+  .chat-window-header {
+    padding: 12px;
+  }
+
+  .message-list {
+    padding: 14px;
+  }
+
+  .message-input {
+    padding: 10px 12px;
+  }
+
+  .message-bubble {
+    max-width: 85%;
+  }
 }
