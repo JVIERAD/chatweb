@@ -56,11 +56,23 @@ Notas para fases siguientes:
 - Todas las rutas de este router verifican que el usuario autenticado sea `user_a` o `user_b` del contacto antes de actuar — 404 (no 403) si no, mismo patrón que las solicitudes de contacto.
 - La Fase 5 (chat en tiempo real) debe respetar `blocks` al aceptar mensajes por WebSocket — la tabla y su verificación en `send_contact_request` ya existen, falta aplicarla también al envío de mensajes.
 
-## Fase 5 — Chat en tiempo real
-- [ ] Gestor de conexiones WebSocket (FastAPI nativo) por usuario autenticado.
-- [ ] Envío/recepción de mensajes en tiempo real entre dos usuarios con contacto aceptado.
-- [ ] Persistencia de mensajes + endpoint de historial.
-- [ ] Presencia en línea/fuera de línea (vía Redis pub/sub o similar).
+## Fase 5 — Chat en tiempo real ✅
+- [x] Gestor de conexiones WebSocket en memoria por usuario (`app/websockets/manager.py`) — un socket por usuario autenticado, multiplexado (todas sus conversaciones van por la misma conexión, identificadas por `contact_id` en cada mensaje). Soporta múltiples pestañas/conexiones simultáneas del mismo usuario.
+- [x] Endpoint `WS /ws/chat?token=<jwt>` — auth vía query param (el WebSocket nativo del navegador no permite headers custom), reutilizando la misma validación de JWT + sesión única que la API REST (`resolve_user_id_from_token`, refactorizado en Fase 5 para compartirse entre HTTP y WS).
+- [x] Envío/recepción de mensajes en tiempo real, validando que el `contact_id` pertenezca al usuario y que no haya bloqueo entre ambos antes de persistir y reenviar.
+- [x] Persistencia de mensajes + `GET /contacts/{contact_id}/messages` (paginado por cursor `before`/`limit`, orden ascendente para mostrar en el chat).
+- [x] Presencia en línea/fuera de línea: **implementada en memoria, no en Redis** (ver nota de decisión abajo) — se transmite en tiempo real a los contactos del usuario al conectar/desconectar, y `GET /contacts` expone `online` por contacto.
+- [x] Heartbeat cada 30s (`{"type": "ping"}`) para evitar que Cloudflare Tunnel corte conexiones inactivas (~100s de timeout) — relevante para el despliegue de la Fase 8.
+- [x] Validado con conexiones WebSocket reales (librería `websockets`, no un test client simulado) contra el servidor corriendo en Docker: rechazo sin token / con token inválido, mensajería en tiempo real entre dos usuarios con eco a ambas conexiones, evento de presencia al conectar y al desconectar, error controlado al enviar a un `contact_id` inexistente, e historial vía REST reflejando los mensajes enviados por WS.
+
+### Decisión: presencia en memoria, no Redis
+La documentación de la Fase 1 asumía que la presencia se resolvería en Redis. Al implementarla se decidió lo contrario: el backend corre como **una sola instancia** (ver `docker-compose.yml`), así que el propio `ConnectionManager` en memoria ya es la fuente de verdad — no hay otro proceso que necesite consultar quién está en línea. Meter Redis de por medio habría sido una capa de indirección sin beneficio real hoy.
+**Importante para el futuro:** si el backend llega a escalar a más de un contenedor/instancia, esto deja de ser válido — un usuario conectado a la instancia A no sería visible para alguien conectado a la instancia B. En ese momento, la presencia (y el enrutamiento de mensajes entre usuarios conectados a instancias distintas) sí necesita moverse a Redis pub/sub. Está documentado en `app/websockets/manager.py`.
+
+### Otras notas técnicas
+- El WebSocket **no** usa `Depends(get_db)` de FastAPI para toda la conexión — abrir una sesión de SQLAlchemy y mantenerla viva durante toda la vida de un WebSocket (potencialmente horas) agotaría el pool de conexiones con pocos usuarios simultáneos. En su lugar, cada operación (autenticar, procesar un mensaje, broadcast de presencia) abre su propia sesión corta con `AsyncSessionLocal()` y la cierra de inmediato.
+- El token del JWT viaja en la query string de la URL del WebSocket (`?token=...`), no en un header. Es el patrón estándar para WebSocket nativo del navegador (no soporta headers custom en el handshake), pero implica que el token puede quedar en logs de acceso de proxies/CDN intermedios (Cloudflare). Aceptable para el MVP; si en el futuro esto preocupa, la alternativa es autenticar con un mensaje inicial después de conectar en vez de vía URL.
+- El envío de mensajes respeta la tabla `blocks` (bloqueo en cualquier dirección impide enviar), cerrando la nota pendiente que quedó de la Fase 4.
 
 ## Fase 6 — Frontend
 - [ ] Setup React + Vite, estructura de carpetas, cliente HTTP y WebSocket.

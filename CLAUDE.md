@@ -29,6 +29,7 @@ Plataforma web de chat 1 a 1 (estilo WhatsApp Web) sin apps móviles: registro c
 - JWT expira a los 60 minutos (confirmado explícitamente con el usuario, no es un valor arbitrario).
 - Registro y login son pasos separados — `/auth/register` no devuelve token, el usuario debe loguearse después.
 - No hay proveedor de email configurado todavía (`app/core/email.py` es un stub que solo loguea) — pendiente de decidir antes de la Fase 8.
+- Chat en tiempo real: WebSocket único por usuario (`/ws/chat?token=<jwt>`), multiplexado por `contact_id`. Presencia en línea/fuera de línea vive en memoria del backend (`app/websockets/manager.py`), no en Redis — válido mientras el backend sea una sola instancia (ver decisión en `docs/03-roadmap-fases.md`, Fase 5).
 - Presencia limitada a en línea/fuera de línea (nada de "escribiendo...", ni visto/entregado).
 - Búsqueda de usuarios por username exacto (con sugerencias parecidas), no búsqueda difusa abierta. `username` es único sin distinguir mayúsculas/minúsculas en toda la app (búsqueda, login, registro).
 - Rate limit en solicitudes de contacto: 20/hora/usuario, ventana fija en Redis.
@@ -46,4 +47,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 4 completas (setup, backend base, autenticación, búsqueda/solicitudes de contacto, gestión de contactos). Siguiente: Fase 5 (chat en tiempo real vía WebSockets).
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 5 completas — el backend cubre todo el MVP funcional (auth, contactos, chat en tiempo real). Siguiente: Fase 6 (frontend en React + Vite).

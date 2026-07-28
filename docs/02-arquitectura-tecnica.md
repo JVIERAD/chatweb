@@ -7,7 +7,7 @@
 | Frontend | React + Vite | SPA pura, sin SSR/SSG. Sin Next.js (decisión explícita — poca flexibilidad de personalización a largo plazo). Fuera de Docker, desplegado en Vercel. |
 | Backend | FastAPI (Python) | REST + WebSockets nativos de FastAPI/Starlette. Sin Socket.IO (evita mezclar el ecosistema JS de Socket.IO con un backend Python). |
 | Base de datos | PostgreSQL | Usuarios, mensajes, contactos y solicitudes son datos relacionales. |
-| Cache / pub-sub | Redis | Soporte para presencia (en línea/fuera de línea) y, si hace falta escalar a más de una instancia de backend, pub/sub de mensajes entre instancias. |
+| Cache / pub-sub | Redis | Sesión única (JWT), rate limiting. La presencia (en línea/fuera de línea) terminó resolviéndose en memoria del propio backend, no en Redis — ver la decisión documentada en `docs/03-roadmap-fases.md` (Fase 5). Si en el futuro se escala a más de una instancia de backend, tanto la presencia como el enrutamiento de mensajes entre usuarios conectados a instancias distintas necesitan moverse a Redis pub/sub. |
 | Autenticación | JWT + bcrypt | Sesión única por usuario (un login nuevo invalida el token anterior). |
 | Contenedores | Docker Compose | Servicios: `backend`, `postgres`, `redis`. |
 | Despliegue | VM Debian (VirtualBox) + Cloudflare Tunnel + Vercel | Ver sección de despliegue. |

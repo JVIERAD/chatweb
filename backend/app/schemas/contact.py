@@ -33,3 +33,4 @@ class ContactPublic(BaseModel):
     created_at: datetime
     blocked_by_me: bool
     blocked_by_them: bool
+    online: bool  # presencia del otro usuario, ver app/websockets/manager.py

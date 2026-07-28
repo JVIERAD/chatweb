@@ -13,11 +13,15 @@ from app.core.rate_limit import enforce_rate_limit
 from app.core.redis import get_redis
 from app.models import Block, Contact, ContactRequest, ContactRequestStatus, Message, User
 from app.schemas.contact import ContactPublic, ContactRequestCreate, ContactRequestPublic
+from app.schemas.message import MessagePublic
+from app.websockets.manager import manager
 
 router = APIRouter()
 
 CONTACT_REQUEST_RATE_LIMIT = 20
 CONTACT_REQUEST_RATE_WINDOW_SECONDS = 60 * 60
+MESSAGE_HISTORY_DEFAULT_LIMIT = 50
+MESSAGE_HISTORY_MAX_LIMIT = 100
 
 
 def _to_contact_public(
@@ -33,6 +37,7 @@ def _to_contact_public(
         created_at=contact.created_at,
         blocked_by_me=blocked_by_me,
         blocked_by_them=blocked_by_them,
+        online=manager.is_online(other_user.id),
     )
 
 
@@ -327,3 +332,22 @@ async def delete_conversation(
     # Borra solo los mensajes; el contacto (y la posibilidad de seguir chateando) se conserva.
     await db.execute(delete(Message).where(Message.contact_id == contact_id))
     await db.commit()
+
+
+@router.get("/contacts/{contact_id}/messages", response_model=list[MessagePublic])
+async def get_conversation_history(
+    contact_id: uuid.UUID,
+    before: datetime | None = Query(None, description="Devuelve mensajes anteriores a esta fecha"),
+    limit: int = Query(MESSAGE_HISTORY_DEFAULT_LIMIT, le=MESSAGE_HISTORY_MAX_LIMIT, gt=0),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[Message]:
+    await _get_contact_for_user(db, contact_id, current_user.id)
+
+    stmt = select(Message).where(Message.contact_id == contact_id)
+    if before is not None:
+        stmt = stmt.where(Message.created_at < before)
+    stmt = stmt.order_by(Message.created_at.desc()).limit(limit)
+
+    messages = (await db.scalars(stmt)).all()
+    return list(reversed(messages))  # orden ascendente para mostrar en el chat
