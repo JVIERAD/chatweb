@@ -45,10 +45,16 @@ Decisiones y fixes de esta fase:
 - El envío de solicitudes ya respeta la tabla `blocks` (existe desde la Fase 1) aunque todavía no hay forma de crear bloqueos — eso llega en la Fase 4. Es una validación "muerta" por ahora pero ya lista.
 - El endpoint de solicitudes verifica bloqueo, duplicados (en ambas direcciones) y contacto ya existente antes de aplicar el rate limit, para no gastar cupo en intentos inválidos.
 
-## Fase 4 — Gestión de contactos
-- [ ] Bloquear / desbloquear contacto.
-- [ ] Eliminar contacto (borra conversación asociada).
-- [ ] Borrar conversación manualmente.
+## Fase 4 — Gestión de contactos ✅
+- [x] Bloquear / desbloquear contacto (`POST` / `DELETE /contacts/{contact_id}/block`) — idempotentes, devuelven el `ContactPublic` actualizado con `blocked_by_me` / `blocked_by_them`.
+- [x] Eliminar contacto (`DELETE /contacts/{contact_id}`) — borra los mensajes en cascada vía `ON DELETE CASCADE` a nivel de base de datos (no lógica de aplicación).
+- [x] Borrar conversación manualmente (`DELETE /contacts/{contact_id}/messages`) — borra solo los mensajes, el contacto se conserva.
+- [x] `GET /contacts` ahora incluye `blocked_by_me` / `blocked_by_them` por contacto, calculado en una sola query por lote (sin N+1).
+- [x] Validado end-to-end con `docker compose` + curl (mensajes insertados directamente por SQL ya que el chat real es Fase 5): bloqueo visible correctamente desde ambos lados, bloqueo idempotente, una solicitud de contacto nueva se rechaza (403) mientras hay bloqueo activo, desbloqueo restaura el estado, borrar conversación deja el contacto intacto con 0 mensajes, eliminar contacto borra el contacto y sus mensajes, y operar sobre un contacto ajeno o ya eliminado da 404.
+
+Notas para fases siguientes:
+- Todas las rutas de este router verifican que el usuario autenticado sea `user_a` o `user_b` del contacto antes de actuar — 404 (no 403) si no, mismo patrón que las solicitudes de contacto.
+- La Fase 5 (chat en tiempo real) debe respetar `blocks` al aceptar mensajes por WebSocket — la tabla y su verificación en `send_contact_request` ya existen, falta aplicarla también al envío de mensajes.
 
 ## Fase 5 — Chat en tiempo real
 - [ ] Gestor de conexiones WebSocket (FastAPI nativo) por usuario autenticado.

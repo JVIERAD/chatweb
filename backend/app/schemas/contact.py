@@ -31,3 +31,5 @@ class ContactPublic(BaseModel):
     id: uuid.UUID
     user: UserPublic  # el otro usuario del contacto, no el usuario autenticado
     created_at: datetime
+    blocked_by_me: bool
+    blocked_by_them: bool

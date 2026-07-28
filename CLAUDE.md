@@ -46,4 +46,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0, Fase 1 (backend base), Fase 2 (autenticación) y Fase 3 (búsqueda de usuarios y solicitudes de contacto) completas. Siguiente: Fase 4 (gestión de contactos: bloquear/desbloquear, eliminar contacto, borrar conversación).
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 4 completas (setup, backend base, autenticación, búsqueda/solicitudes de contacto, gestión de contactos). Siguiente: Fase 5 (chat en tiempo real vía WebSockets).
