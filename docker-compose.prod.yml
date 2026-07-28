@@ -16,6 +16,9 @@
 #   Si además quedara alcanzable desde la red externa, cualquiera podría
 #   saltarse el WAF/DDoS de Cloudflare Pro y también falsificar el header
 #   CF-Connecting-IP que usan los rate limits (ver app/routers/auth.py).
+# - Puerto de host 8001 (no 8000): en esta VM ya corre otro proyecto
+#   (SistemaGrinWeb) usando el 8000. Postgres/Redis no chocan porque no
+#   publican puertos al host en este archivo.
 # - La contraseña de Postgres es obligatoria vía variable de entorno (no hay
 #   valor por defecto) — falla explícito si el .env no la define.
 services:
@@ -23,7 +26,7 @@ services:
     build: ./backend
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8001:8000"
     env_file:
       - .env
     depends_on:
