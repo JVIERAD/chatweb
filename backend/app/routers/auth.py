@@ -1,7 +1,7 @@
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from redis.asyncio import Redis
 from sqlalchemy import func, select
@@ -12,6 +12,7 @@ from app.auth.security import create_access_token, hash_password, verify_passwor
 from app.auth.sessions import end_session, start_session
 from app.core.database import get_db
 from app.core.email import send_password_reset_email
+from app.core.rate_limit import enforce_rate_limit
 from app.core.redis import get_redis
 from app.models import User
 from app.schemas.auth import (
@@ -27,9 +28,38 @@ router = APIRouter()
 PASSWORD_RESET_PREFIX = "password_reset"
 PASSWORD_RESET_TTL_SECONDS = 30 * 60
 
+LOGIN_RATE_LIMIT = 10
+LOGIN_RATE_WINDOW_SECONDS = 15 * 60
+
+REGISTER_RATE_LIMIT = 5
+REGISTER_RATE_WINDOW_SECONDS = 60 * 60
+
+PASSWORD_RESET_REQUEST_RATE_LIMIT_PER_EMAIL = 3
+PASSWORD_RESET_REQUEST_RATE_LIMIT_PER_IP = 10
+PASSWORD_RESET_REQUEST_RATE_WINDOW_SECONDS = 60 * 60
+
+
+def _client_ip(request: Request) -> str:
+    # Detrás de Cloudflare Tunnel (Fase 8) esto va a devolver la IP del túnel,
+    # no la del visitante real, hasta que se configure confianza en el header
+    # CF-Connecting-IP / X-Forwarded-For. Ver docs/03-roadmap-fases.md.
+    return request.client.host if request.client else "unknown"
+
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
-async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)) -> User:
+async def register(
+    payload: UserCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> User:
+    await enforce_rate_limit(
+        redis,
+        f"rate:register:{_client_ip(request)}",
+        limit=REGISTER_RATE_LIMIT,
+        window_seconds=REGISTER_RATE_WINDOW_SECONDS,
+    )
+
     existing = await db.scalar(select(User).where(func.lower(User.username) == payload.username.lower()))
     if existing is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "El username ya está en uso")
@@ -59,6 +89,13 @@ async def login(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ) -> Token:
+    await enforce_rate_limit(
+        redis,
+        f"rate:login:{form_data.username.lower()}",
+        limit=LOGIN_RATE_LIMIT,
+        window_seconds=LOGIN_RATE_WINDOW_SECONDS,
+    )
+
     user = await db.scalar(select(User).where(func.lower(User.username) == form_data.username.lower()))
     if user is None or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Username o contraseña incorrectos")
@@ -85,9 +122,26 @@ async def me(current_user: User = Depends(get_current_user)) -> User:
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
 async def request_password_reset(
     payload: PasswordResetRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ) -> dict:
+    # Dos límites: por correo (evita hostigar a una cuenta puntual) y por IP
+    # (evita que alguien recorra muchos correos distintos y agote la cuota
+    # diaria/mensual del proveedor de email una vez que se conecte uno real).
+    await enforce_rate_limit(
+        redis,
+        f"rate:password_reset_email:{payload.backup_email.lower()}",
+        limit=PASSWORD_RESET_REQUEST_RATE_LIMIT_PER_EMAIL,
+        window_seconds=PASSWORD_RESET_REQUEST_RATE_WINDOW_SECONDS,
+    )
+    await enforce_rate_limit(
+        redis,
+        f"rate:password_reset_ip:{_client_ip(request)}",
+        limit=PASSWORD_RESET_REQUEST_RATE_LIMIT_PER_IP,
+        window_seconds=PASSWORD_RESET_REQUEST_RATE_WINDOW_SECONDS,
+    )
+
     user = await db.scalar(select(User).where(User.backup_email == payload.backup_email))
     if user is not None:
         reset_token = secrets.token_urlsafe(32)

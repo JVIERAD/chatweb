@@ -34,7 +34,9 @@ Plataforma web de chat 1 a 1 (estilo WhatsApp Web) sin apps móviles: registro c
 - `frontend/.env` no está en el repo (gitignored) — hay que copiarlo de `frontend/.env.example` antes de `npm run dev`, si no todas las llamadas a la API fallan.
 - Presencia limitada a en línea/fuera de línea (nada de "escribiendo...", ni visto/entregado).
 - Búsqueda de usuarios por username exacto (con sugerencias parecidas), no búsqueda difusa abierta. `username` es único sin distinguir mayúsculas/minúsculas en toda la app (búsqueda, login, registro).
-- Rate limit en solicitudes de contacto: 20/hora/usuario, ventana fija en Redis.
+- Rate limit en solicitudes de contacto: 20/hora/usuario, ventana fija en Redis. También hay rate limit en login (10/15min por username), registro (5/hora por IP) y password-reset/request (3/hora por correo + 10/hora por IP) — este último protege la cuota del futuro proveedor de email real.
+- `_client_ip()` en `app/routers/auth.py` usa `request.client.host` directo — detrás de Cloudflare Tunnel (Fase 8) esto va a mostrar la IP del túnel, no la del visitante real, hasta que se configure confianza en `CF-Connecting-IP`/`X-Forwarded-For`. Ver nota en Fase 8 del roadmap.
+- Historial de chat paginado: el frontend pide de a 50 mensajes (`ChatWindow`), con un botón "Cargar mensajes anteriores" que usa el cursor `before` que el backend ya soportaba desde la Fase 5.
 - Stickers, imágenes, llamadas, grupos y multi-dispositivo quedan fuera del MVP — ver `docs/00-idea-proyecto.md` y `docs/03-roadmap-fases.md`.
 
 Si una tarea pareciera requerir romper alguna de estas reglas, preguntar al usuario antes de hacerlo — no asumir.
@@ -49,4 +51,4 @@ Este proyecto tiene subagentes en `.claude/agents/`, ya orientados al stack y la
 
 ## Estado actual
 
-Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 7 completas — el MVP funcional está completo y validado de punta a punta desde un entorno reconstruido desde cero (`docker compose down -v` → up → migraciones → frontend), incluyendo recuperación de contraseña y logout probados en navegador real por primera vez. Ver `docs/02-arquitectura-tecnica.md` para el checklist exacto de cómo arrancar el proyecto. Siguiente: Fase 8 (despliegue: VM Debian + Docker + Cloudflare Tunnel + Vercel) — el único tramo del roadmap que falta.
+Ver `docs/03-roadmap-fases.md` para el detalle fase por fase y marcar ahí el avance. Al momento de escribir esto: Fase 0 a Fase 7 completas, más un pulido adicional (rate limiting en login/registro/recuperación de contraseña, paginación de historial en el chat) hecho antes de arrancar el despliegue. Ver `docs/02-arquitectura-tecnica.md` para el checklist exacto de cómo arrancar el proyecto. Siguiente: Fase 8 (despliegue: VM Debian + Docker + Cloudflare Tunnel + Vercel) — el único tramo del roadmap que falta. El proveedor de email real (Resend, Brevo u otro) queda pendiente de decidir — no hay dominio propio verificado todavía.

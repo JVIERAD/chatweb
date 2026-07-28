@@ -30,5 +30,7 @@ export const deleteContact = (contactId: string, token: string) =>
 export const deleteConversation = (contactId: string, token: string) =>
   api.delete<void>(`/contacts/${contactId}/messages`, token);
 
-export const getConversationHistory = (contactId: string, token: string) =>
-  api.get<MessagePublic[]>(`/contacts/${contactId}/messages`, token);
+export const getConversationHistory = (contactId: string, token: string, before?: string) => {
+  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+  return api.get<MessagePublic[]>(`/contacts/${contactId}/messages${query}`, token);
+};

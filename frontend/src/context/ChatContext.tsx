@@ -26,6 +26,9 @@ import type { ContactPublic, ContactRequestPublic, MessagePublic, WSIncomingEven
 
 const WS_URL = import.meta.env.VITE_WS_URL as string;
 const RECONNECT_DELAY_MS = 3000;
+// Debe coincidir con MESSAGE_HISTORY_DEFAULT_LIMIT en el backend (app/routers/contacts.py):
+// se usa para inferir si puede haber más mensajes anteriores por cargar.
+const HISTORY_PAGE_SIZE = 50;
 
 type ConnectionStatus = "connecting" | "open" | "closed";
 
@@ -34,10 +37,12 @@ interface ChatContextValue {
   receivedRequests: ContactRequestPublic[];
   sentRequests: ContactRequestPublic[];
   messagesByContact: Record<string, MessagePublic[]>;
+  hasMoreHistoryByContact: Record<string, boolean>;
   connectionStatus: ConnectionStatus;
   wsError: string | null;
   clearWsError: () => void;
   loadHistory: (contactId: string) => Promise<void>;
+  loadMoreHistory: (contactId: string) => Promise<void>;
   sendMessage: (contactId: string, content: string) => void;
   refreshContacts: () => Promise<void>;
   refreshRequests: () => Promise<void>;
@@ -58,6 +63,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [receivedRequests, setReceivedRequests] = useState<ContactRequestPublic[]>([]);
   const [sentRequests, setSentRequests] = useState<ContactRequestPublic[]>([]);
   const [messagesByContact, setMessagesByContact] = useState<Record<string, MessagePublic[]>>({});
+  const [hasMoreHistoryByContact, setHasMoreHistoryByContact] = useState<Record<string, boolean>>({});
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
   const [wsError, setWsError] = useState<string | null>(null);
   const clearWsError = useCallback(() => setWsError(null), []);
@@ -82,8 +88,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       if (!token) return;
       const messages = await getConversationHistory(contactId, token);
       setMessagesByContact((prev) => ({ ...prev, [contactId]: messages }));
+      setHasMoreHistoryByContact((prev) => ({ ...prev, [contactId]: messages.length === HISTORY_PAGE_SIZE }));
     },
     [token],
+  );
+
+  const loadMoreHistory = useCallback(
+    async (contactId: string) => {
+      if (!token) return;
+      const oldest = messagesByContact[contactId]?.[0];
+      if (!oldest) return;
+      const older = await getConversationHistory(contactId, token, oldest.created_at);
+      setMessagesByContact((prev) => ({
+        ...prev,
+        [contactId]: [...older, ...(prev[contactId] ?? [])],
+      }));
+      setHasMoreHistoryByContact((prev) => ({ ...prev, [contactId]: older.length === HISTORY_PAGE_SIZE }));
+    },
+    [token, messagesByContact],
   );
 
   // Conexión WS única para toda la sesión, multiplexada por contact_id en cada mensaje.
@@ -222,6 +244,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       if (!token) return;
       await deleteConversationApi(contactId, token);
       setMessagesByContact((prev) => ({ ...prev, [contactId]: [] }));
+      setHasMoreHistoryByContact((prev) => ({ ...prev, [contactId]: false }));
     },
     [token],
   );
@@ -233,10 +256,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         receivedRequests,
         sentRequests,
         messagesByContact,
+        hasMoreHistoryByContact,
         connectionStatus,
         wsError,
         clearWsError,
         loadHistory,
+        loadMoreHistory,
         sendMessage,
         refreshContacts,
         refreshRequests,

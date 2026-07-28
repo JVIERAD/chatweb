@@ -10,22 +10,50 @@ interface Props {
 
 export function ChatWindow({ contact }: Props) {
   const { user } = useAuth();
-  const { messagesByContact, loadHistory, sendMessage } = useChat();
+  const { messagesByContact, hasMoreHistoryByContact, loadHistory, loadMoreHistory, sendMessage } =
+    useChat();
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  // Cuando no es null, el próximo cambio en messages.length vino de "cargar
+  // mensajes anteriores" (se prepende al inicio) y hay que mantener la
+  // posición de scroll en vez de saltar al fondo como con un mensaje nuevo.
+  const prevScrollHeightRef = useRef<number | null>(null);
 
   const messages = messagesByContact[contact.id] ?? [];
+  const hasMore = hasMoreHistoryByContact[contact.id] ?? false;
   const canSend = !contact.blocked_by_me && !contact.blocked_by_them;
 
   useEffect(() => {
     setLoading(true);
+    prevScrollHeightRef.current = null;
     loadHistory(contact.id).finally(() => setLoading(false));
-  }, [contact.id, loadHistory]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contact.id]);
 
   useEffect(() => {
+    if (prevScrollHeightRef.current !== null) {
+      const list = listRef.current;
+      if (list) {
+        list.scrollTop = list.scrollHeight - prevScrollHeightRef.current;
+      }
+      prevScrollHeightRef.current = null;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
+
+  const handleLoadMore = async () => {
+    prevScrollHeightRef.current = listRef.current?.scrollHeight ?? null;
+    setLoadingMore(true);
+    try {
+      await loadMoreHistory(contact.id);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -43,8 +71,13 @@ export function ChatWindow({ contact }: Props) {
         <span className="presence-label">{contact.online ? "en línea" : "fuera de línea"}</span>
       </header>
 
-      <div className="message-list">
+      <div className="message-list" ref={listRef}>
         {loading && <p className="search-status">Cargando historial…</p>}
+        {!loading && hasMore && (
+          <button type="button" className="load-more-button" onClick={handleLoadMore} disabled={loadingMore}>
+            {loadingMore ? "Cargando…" : "Cargar mensajes anteriores"}
+          </button>
+        )}
         {!loading && messages.length === 0 && (
           <p className="search-status">Todavía no hay mensajes. Escribe el primero.</p>
         )}

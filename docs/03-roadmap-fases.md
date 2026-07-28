@@ -1,6 +1,6 @@
 # Roadmap por Fases — MVP
 
-Estado general: **Fase 0 en curso** (setup de contexto y estructura). Marcar cada fase como completada aquí a medida que se cierre, para que cualquier sesión futura sepa dónde se quedó el proyecto sin tener que releer todo el historial.
+Estado general: **Fase 0 a Fase 7 completas**, más un pulido adicional post-Fase 7 (ver más abajo). Siguiente: **Fase 8 — Despliegue**. Marcar cada fase como completada aquí a medida que se cierre, para que cualquier sesión futura sepa dónde se quedó el proyecto sin tener que releer todo el historial.
 
 ## Fase 0 — Setup del proyecto
 - [x] Documentar idea, especificación funcional y arquitectura (`docs/`).
@@ -105,6 +105,19 @@ Hallazgos de esta fase:
 - **Auditoría de dependencias del frontend** (`npm audit`): `react-router-dom` tenía una vulnerabilidad moderada/alta solo resoluble subiendo a la v7. Se probó la v7.18.1 y el propio `npm audit` reportó una vulnerabilidad *distinta y de severidad más alta* en ese rango (bypass de CSRF en modo RSC — no aplica a nuestra SPA, que no usa RSC). Se decidió **quedarse en v6.26.2** conscientemente: el riesgo real de la vulnerabilidad de v6 (open redirect vía `Link`/`useNavigate`) no es explotable en este código porque ningún destino de navegación viene de input de usuario — todos son strings fijas (`"/login"`, `"/"`, etc.). Perseguir "cero vulnerabilidades" saltando a una versión mayor recién liberada, sin necesidad real, habría sido más riesgo que beneficio. La otra vulnerabilidad reportada (`esbuild`, del servidor de desarrollo de Vite) tampoco aplica: solo afecta si el dev server queda expuesto públicamente, y no es el caso.
 - Ya no quedan simplificaciones sin probar en un navegador real: todas las pantallas del checklist de la Fase 6 (incluyendo recuperación de contraseña y logout) están verificadas con interacción real, no solo con `curl` o revisión de código.
 
+## Pulido pre-Fase 8 ✅
+Revisión honesta de "¿qué falta para llamar a esto MVP terminado?", hecha antes de arrancar el despliegue.
+
+- [x] **Rate limit en login** (`app/routers/auth.py`) — 10 intentos / 15 min por username, vía Redis. Antes no había ningún freno a fuerza bruta de contraseña.
+- [x] **Rate limit en registro** — 5 registros / hora por IP. Antes alguien podía crear cuentas sin límite.
+- [x] **Rate limit en `password-reset/request`** — 3/hora por correo destino + 10/hora por IP. Esto es más que "pulido": protege directamente la cuota diaria del proveedor de email real que se conecte en el futuro (Resend free tier: 100/día; Brevo: 300/día) — sin este límite, alguien podría agotarla en minutos o generar spam hacia usuarios reales.
+- [x] **Paginación de historial en el frontend** — el backend ya soportaba cursor (`before`/`limit`) desde la Fase 5, pero `ChatWindow` solo pedía los últimos 50 mensajes una vez. Ahora hay un botón "Cargar mensajes anteriores" que trae páginas más viejas y las antepone, preservando la posición del scroll (no salta al fondo como con un mensaje nuevo). Validado insertando 60 mensajes de prueba por SQL y confirmando en el navegador que aparecen los 60 tras un solo clic, y que el botón desaparece al no quedar más.
+- [x] Los tres rate limits se probaron disparándolos de verdad (11°, 6° y 4° intento respectivamente devuelven 429), no solo revisando el código — y se limpiaron las claves de Redis después para no dejar bloqueado el propio entorno de pruebas.
+
+**Deliberadamente fuera de este pulido** (documentado, no descuidado):
+- **Proveedor de email real** — sigue como stub (`app/core/email.py`). El usuario no tiene todavía un dominio propio para verificar en Resend (necesario para poder enviar a los correos de respaldo de usuarios reales, no solo a la cuenta del propio desarrollador) ni decidió una alternativa (ej. Brevo, con verificación más liviana). Queda pendiente de decidir antes de que el sistema reciba usuarios reales — no bloquea el MVP local ni el despliegue de infraestructura en sí.
+- Notificación en tiempo real de nuevas solicitudes de contacto y cambios de bloqueo — se mantiene como estaba (se ven al recargar), ver Fase 6.
+
 ## Fase 8 — Despliegue
 - [ ] VM Debian en VirtualBox con Docker instalado.
 - [ ] `docker compose up -d` en la VM (backend + Postgres + Redis).
@@ -112,6 +125,7 @@ Hallazgos de esta fase:
 - [ ] Configurar Cloudflare Pro (WAF, DDoS) delante del túnel.
 - [ ] Desplegar frontend en Vercel apuntando al dominio del túnel.
 - [ ] Verificar CORS y WSS en producción end-to-end.
+- [ ] **Nuevo, encontrado en el pulido:** configurar confianza en el header de IP real del cliente (`CF-Connecting-IP` de Cloudflare, o `X-Forwarded-For`) — hoy `_client_ip()` en `app/routers/auth.py` usa `request.client.host` directo, que detrás de un túnel/proxy va a devolver la IP del túnel, no la del visitante. Sin este ajuste, los rate limits por IP (registro y recuperación de contraseña) terminarían agrupando a todos los usuarios reales bajo una sola IP aparente.
 
 ## Fuera de alcance del MVP (backlog futuro)
 No implementar sin que el usuario lo pida explícitamente:

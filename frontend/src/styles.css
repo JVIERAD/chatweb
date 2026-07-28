@@ -482,6 +482,25 @@ input {
   gap: 8px;
 }
 
+.load-more-button {
+  align-self: center;
+  margin-bottom: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-panel);
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+.load-more-button:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+
+.load-more-button:disabled {
+  opacity: 0.6;
+}
+
 .message-bubble {
   max-width: 60%;
   padding: 8px 12px;
